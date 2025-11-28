@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reporte de Productos</title>
+    <style>
+      body {
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        color: #333;
+        margin: 0;
+        padding: 40px;
+      }
+      .header {
+        text-align: center;
+        margin-bottom: 40px;
+        border-bottom: 2px solid #eee;
+        padding-bottom: 20px;
+      }
+      .header h1 {
+        color: #2c3e50;
+        margin: 0;
+        font-size: 28px;
+      }
+      .header p {
+        color: #7f8c8d;
+        margin-top: 5px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 20px;
+      }
+      th,
+      td {
+        padding: 12px 15px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+      }
+      th {
+        background-color: #f8f9fa;
+        color: #2c3e50;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 12px;
+        letter-spacing: 0.5px;
+      }
+      tr:hover {
+        background-color: #f5f5f5;
+      }
+      .confidence-high {
+        color: #27ae60;
+        font-weight: bold;
+      }
+      .confidence-med {
+        color: #f39c12;
+      }
+      .confidence-low {
+        color: #c0392b;
+      }
+
+      .footer {
+        margin-top: 50px;
+        text-align: center;
+        font-size: 12px;
+        color: #95a5a6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Reporte de Inventario</h1>
+      <p>Generado automáticamente por CommitGhiranAi Pipeline</p>
+      <p>Fecha: <%= new Date().toLocaleDateString('es-ES') %></p>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Categoría</th>
+          <th>Marca / Modelo</th>
+          <th>Precio</th>
+          <th>Stock</th>
+          <th>Confianza IA</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% products.forEach(function(p) { %>
+        <tr>
+          <td><strong><%= p.nombre %></strong></td>
+          <td><%= p.categoria || '-' %></td>
+          <td><%= p.marca %> <%= p.modelo %></td>
+          <td>$<%= Number(p.precio).toFixed(2) %></td>
+          <td><%= p.stock %></td>
+          <td>
+            <% let confClass = 'confidence-low'; if (p.confianza > 80) confClass
+            = 'confidence-high'; else if (p.confianza > 50) confClass =
+            'confidence-med'; %>
+            <span class="<%= confClass %>"><%= p.confianza %>%</span>
+          </td>
+        </tr>
+        <% }); %>
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <p>
+        Este documento es un reporte generado automáticamente. Verifique los
+        datos antes de procesar.
+      </p>
+    </div>
+  </body>
+</html>
