@@ -1,21 +1,23 @@
-// pipeline/utils/extractor.js
-// AI-powered extractor that handles different file types and returns an array of product objects
-// Expected output format: [{ nombre, categoria, marca, modelo, material, precio, stock, confianza }, ...]
-
 import path from 'path';
 import fs from 'fs';
 import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-const pdfParse = require('pdf-parse');
-import mammoth from 'mammoth';
-import xlsx from 'xlsx';
 import { extractStructuredData } from './ai.js';
+
+const require = createRequire(import.meta.url);
+
+// Importar librerías
+const pdfParseModule = require('pdf-parse');
+// pdf-parse exporta: { default: function }
+const pdfParse = typeof pdfParseModule === 'function' 
+  ? pdfParseModule 
+  : pdfParseModule.default;
+
+const mammoth = require('mammoth');
+const xlsx = require('xlsx');
+const Tesseract = require('tesseract.js');
 
 /**
  * Main extraction function.
- * @param {string} filePath - absolute path to the uploaded file
- * @param {string} originalName - original filename (used to infer type)
- * @returns {Promise<Array<Object>>} array of product objects
  */
 export default async function extractData(filePath, originalName) {
   const ext = path.extname(originalName).toLowerCase();
@@ -27,70 +29,95 @@ export default async function extractData(filePath, originalName) {
   try {
     switch (ext) {
       case '.pdf': {
+        // Verificar que pdfParse sea una función
+        if (typeof pdfParse !== 'function') {
+          console.error("DEBUG - pdfParse tipo:", typeof pdfParse);
+          console.error("DEBUG - pdfParse contenido:", Object.keys(pdfParseModule));
+          throw new Error(`pdf-parse no es una función. Tipo: ${typeof pdfParse}`);
+        }
+
         const data = await pdfParse(buffer);
-        rawContent = data.text;
+        rawContent = data.text || '';
+        console.log(`✅ PDF parseado: ${rawContent.length} caracteres extraídos`);
         break;
       }
+
       case '.doc':
       case '.docx': {
-        // Use mammoth for .docx, for .doc fallback to plain text read
         if (ext === '.docx') {
           const result = await mammoth.extractRawText({ buffer });
           rawContent = result.value;
+          console.log(`✅ DOCX parseado: ${rawContent.length} caracteres extraídos`);
         } else {
-          // .doc – treat as plain text (requires external tool for real parsing usually)
-          rawContent = buffer.toString('utf8');
+          rawContent = buffer.toString('utf8', 0, Math.min(buffer.length, 10000));
+          console.log(`✅ DOC parseado (legacy): ${rawContent.length} caracteres extraídos`);
         }
         break;
       }
+
       case '.xls':
       case '.xlsx': {
         const workbook = xlsx.read(buffer, { type: 'buffer' });
         const sheetName = workbook.SheetNames[0];
         const sheet = workbook.Sheets[sheetName];
-        // Convert sheet to JSON to pass to AI for normalization
-        const json = xlsx.utils.sheet_to_json(sheet); 
+        
+        const json = xlsx.utils.sheet_to_json(sheet);
         rawContent = JSON.stringify(json, null, 2);
+        console.log(`✅ XLSX parseado: ${json.length} filas extraídas`);
         break;
       }
+
       case '.txt':
       case '.csv': {
         rawContent = buffer.toString('utf8');
+        console.log(`✅ Texto parseado: ${rawContent.length} caracteres extraídos`);
         break;
       }
+
       case '.png':
       case '.jpg':
       case '.jpeg':
-      case '.gif': {
-        // Image extraction – placeholder for OCR
-        console.warn('Image extraction not implemented – returning empty list');
-        return [];
+      case '.gif':
+      case '.bmp':
+      case '.webp': {
+        console.log("🔍 Iniciando OCR para imagen...");
+        try {
+          const { data: { text } } = await Tesseract.recognize(
+            filePath,
+            'spa'
+          );
+          rawContent = text;
+          console.log(`✅ OCR completado: ${rawContent.length} caracteres extraídos`);
+        } catch (ocrError) {
+          console.error("❌ Error en OCR:", ocrError.message);
+          throw new Error("Falló el procesamiento de la imagen con OCR.");
+        }
+        break;
       }
+
       default:
-        throw new Error(`Unsupported file type: ${ext}`);
+        throw new Error(`❌ Tipo de archivo no soportado: ${ext}`);
     }
 
     if (!rawContent || rawContent.trim().length === 0) {
-      console.warn("Contenido vacío extraído.");
+      console.warn("⚠️ Contenido vacío extraído del archivo.");
       return [];
     }
 
-    // Limit content length to avoid token limits (simple truncation for now)
-    // A production app would split into chunks.
-    const maxLength = 15000; 
+    const maxLength = 15000;
     if (rawContent.length > maxLength) {
-      console.warn(`Contenido muy largo (${rawContent.length} chars), truncando a ${maxLength}...`);
+      console.warn(`⚠️ Contenido muy largo (${rawContent.length} chars), truncando a ${maxLength}...`);
       rawContent = rawContent.substring(0, maxLength);
     }
 
-    console.log("Enviando contenido a la IA para extracción estructurada...");
+    console.log("📤 Enviando contenido a la IA para extracción estructurada...");
     const extractedData = await extractStructuredData(rawContent);
-    console.log(`IA extrajo ${extractedData.length} items.`);
+    console.log(`✅ IA extrajo ${extractedData.length} productos.`);
     
     return extractedData;
 
   } catch (err) {
-    console.error("Error en extracción:", err);
+    console.error("❌ Error en extracción:", err.message);
     throw err;
   }
 }

@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer';
 import ejs from 'ejs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import  pool  from '../db.js';
+import pool from '../db.js';
 
 const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
